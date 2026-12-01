@@ -1,6 +1,6 @@
 // Testy monitoru (studenti).
 const test=require('node:test');const assert=require('node:assert/strict');
-const {monitor,stav,text,alarm,zavri}=require('./pomocnik');
+const {V88,monitor,stav,text,alarm,zavri}=require('./pomocnik');
 test.after(zavri);
 
 test('SpO2 a TF jdou vždy spolu',async()=>{
@@ -39,10 +39,10 @@ test('nízký tlak: slabý signál SpO2',async()=>{
 
 test('stimulace nejde zapnout bez pulzu, při KPR ani bez EKG',async()=>{
   const p=await monitor();
-  for(const s of [{rhythm:'vf',hr:0},{rhythm:'pea',hr:60},{rhythm:'asys',hr:0},{rhythm:'pvt',hr:190},{rhythm:'vf',hr:0,kpr:true},{rhythm:'brady',hr:40,ecgon:false}]){
+  for(const s of [{rhythm:'vf',hr:0},{rhythm:'pea',hr:60},{rhythm:'asys',hr:0},{rhythm:'pvt',hr:190},{rhythm:'vf',hr:0,kpr:true},{rhythm:'sinus',hr:40,ecgon:false}]){
     await stav(p,{sys:0,dia:0,...s});assert.equal(await p.evaluate(()=>$('mdp').disabled),true,JSON.stringify(s));
   }
-  await stav(p,{rhythm:'brady',hr:40});assert.equal(await p.evaluate(()=>$('mdp').disabled),false);
+  await stav(p,{rhythm:'sinus',hr:40});assert.equal(await p.evaluate(()=>$('mdp').disabled),false);
 });
 
 test('AV blokáda: stimulace zachytí od 70 mA a tep = frekvence stimulace',async()=>{
@@ -82,4 +82,20 @@ test('NIBP: do měření ---, bez pulzu nenaměří',async()=>{
   const zmer=async()=>{await p.evaluate(()=>{nibp={on:true,t0:Date.now()-19900,tgt:150,val:null,k:-1}});await p.waitForTimeout(500);return text(p,'vBp')};
   assert.match(await zmer(),/^1\d\d\/\d\d$/);
   await stav(p,{rhythm:'pea',hr:60,sys:0,dia:0});assert.equal(await zmer(),'---/---');
+});
+
+test('vypnutý tlak: ---/---, nejde měřit a smaže poslední hodnotu',{skip:!V88&&'až od v88'},async()=>{
+  const p=await monitor();await stav(p,{rhythm:'sinus',hr:80,sys:120,dia:80});
+  await p.evaluate(()=>{nibp={on:false,t0:0,tgt:0,val:{sys:121,dia:79}};paintNums()});assert.equal(await text(p,'vBp'),'121/79');
+  await stav(p,{rhythm:'sinus',hr:80,sys:120,dia:80,syson:false});await p.evaluate(()=>paintNums());
+  assert.equal(await text(p,'vBp'),'---/---');assert.equal(await p.evaluate(()=>$('nibpb').disabled),true);
+  await stav(p,{rhythm:'sinus',hr:80,sys:120,dia:80});await p.evaluate(()=>paintNums());
+  assert.equal(await text(p,'vBp'),'---/---','po zapnutí je do změření ---/---');assert.equal(await p.evaluate(()=>$('nibpb').disabled),false);
+});
+
+test('šipka zpět vrátí monitor na úvodní obrazovku se stejným kódem',{skip:!V88&&'až od v88'},async()=>{
+  const p=await monitor();const kod=await p.evaluate(()=>code);
+  p.once('dialog',d=>d.accept());await p.click('#mback');
+  await p.waitForSelector('#home:not(.hide)');
+  assert.equal(await p.inputValue('#code'),kod);assert.equal(await p.evaluate(()=>mode),'');
 });

@@ -1,11 +1,11 @@
 // Testy ovladače (lektor).
 const test=require('node:test');const assert=require('node:assert/strict');
-const {ovladac,rytmus,posun,S,zavri}=require('./pomocnik');
+const {V88,ovladac,rytmus,posun,S,zavri}=require('./pomocnik');
 test.after(zavri);
 
 test('po spuštění jsou senzory vypnuté a rytmy zamčené',async()=>{
   const p=await ovladac();const s=await S(p);
-  assert.equal(s.ecgon,false);assert.equal(s.spo2on,false);assert.equal(s.co2on,false);assert.equal(s.kpr,false);
+  assert.equal(s.ecgon,false);assert.equal(s.spo2on,false);assert.equal(s.co2on,false);assert.equal(s.kpr,false);if(V88)assert.equal(s.syson,false);
   assert.equal(await p.evaluate(()=>[...document.querySelectorAll('#rhy-chips button')].every(b=>b.disabled)),true);
   assert.deepEqual(p.chyby,[]);
 });
@@ -18,11 +18,12 @@ test('kód pro spárování má 6 číslic a kratší se nepřijme',async()=>{
   assert.equal(await p.evaluate(()=>$('codehint').classList.contains('err')),true);
 });
 
-test('tep je omezen rozsahem rytmu',async()=>{
+test('tep je omezen rozsahem rytmu',{skip:!V88&&'až od v88'},async()=>{
   const p=await ovladac({senzory:true});
-  await posun(p,'hr',250);assert.equal((await S(p)).hr,100,'sinus max 100');
-  await rytmus(p,'brady');await posun(p,'hr',150);assert.equal((await S(p)).hr,59,'bradykardie max 59');
-  await rytmus(p,'tachy');await posun(p,'hr',60);assert.equal((await S(p)).hr,101,'tachykardie min 101');
+  await posun(p,'hr',250);assert.equal((await S(p)).hr,200,'sinus max 200');
+  await posun(p,'hr',0);assert.equal((await S(p)).hr,20,'sinus min 20');
+  await rytmus(p,'svt');await posun(p,'hr',60);assert.equal((await S(p)).hr,150,'SVT min 150');
+  assert.equal(await p.evaluate(()=>!!document.querySelector('#rhy-chips [data-k="tachy"],#rhy-chips [data-k="brady"]')),false,'sinusová tachykardie a bradykardie nejsou v nabídce');
 });
 
 test('systolický tlak je aspoň o 20 vyšší než diastolický',async()=>{
@@ -81,4 +82,13 @@ test('v menu alarmů nejde nastavit min nad max',async()=>{
   const p=await ovladac();await p.click('#calm');
   for(let i=0;i<30;i++)await p.click('#lim_spo2_0 + button');
   const [lo,hi]=await p.evaluate(()=>S.lim.spo2);assert.ok(lo<hi,`${lo} < ${hi}`);
+});
+
+test('tlak se vypíná a zapíná najednou (systolický i diastolický)',{skip:!V88&&'až od v88'},async()=>{
+  const p=await ovladac();
+  const z=()=>p.evaluate(()=>[$('s_sys').disabled,$('s_dia').disabled,$('tg_sys').textContent,$('tg_dia').textContent]);
+  assert.deepEqual(await z(),[true,true,'VYP','VYP']);
+  await p.click('#tg_dia');assert.equal((await S(p)).syson,true);assert.deepEqual(await z(),[false,false,'ZAP','ZAP']);
+  await p.click('#tg_sys');assert.equal((await S(p)).syson,false);assert.deepEqual(await z(),[true,true,'VYP','VYP']);
+  assert.deepEqual(p.chyby,[]);
 });
