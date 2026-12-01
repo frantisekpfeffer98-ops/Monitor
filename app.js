@@ -1,25 +1,26 @@
 /* Simulátor monitoru pacienta – ovladač (lektor) a monitor (studenti) v jednom skriptu.
    Číslo verze se mění jen tady. */
-const APP_VERSION='v87';
+const APP_VERSION='v88';
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-ver]').forEach(e=>{e.textContent=e.dataset.ver.replace('{v}',APP_VERSION)});
-const RHY={sinus:['Sinusový rytmus',75],tachy:['Sinusová tachykardie',130],brady:['Sinusová bradykardie',40],af:['Fibrilace síní',110],flutter:['Flutter síní',150],svt:['SVT',180],vt:['Komorová tachykardie',180],pvt:['KT bez pulzu',190],vf:['Fibrilace komor',0],asys:['Asystolie',0],av3:['AV blokáda III. st.',35],pea:['PEA',60],tdp:['Torsades de pointes',220],ste:['Elevace ST',80]};
+const RHY={sinus:['Sinusový rytmus',75],af:['Fibrilace síní',110],flutter:['Flutter síní',150],svt:['SVT',180],vt:['Komorová tachykardie',180],pvt:['KT bez pulzu',190],vf:['Fibrilace komor',0],asys:['Asystolie',0],av3:['AV blokáda III. st.',35],pea:['PEA',60],tdp:['Torsades de pointes',220],ste:['Elevace ST',80]};
 /* rytmy bez pulzu (zástava oběhu); KT bez pulzu je defibrilovatelný rytmus jako VF */
 const NOPULSE=['vf','pvt','asys','pea','tdp'];
 /* povolený rozsah tepu podle rytmu (aby název rytmu odpovídal frekvenci) */
-const HRR={sinus:[50,100],tachy:[101,180],brady:[30,59],af:[50,180],flutter:[60,170],svt:[150,250],vt:[120,250],pvt:[120,250],vf:[0,0],asys:[0,0],av3:[20,60],pea:[20,150],tdp:[150,250],ste:[50,120]};
+const HRR={sinus:[20,200],af:[50,180],flutter:[60,170],svt:[150,250],vt:[120,250],pvt:[120,250],vf:[0,0],asys:[0,0],av3:[20,60],pea:[20,150],tdp:[150,250],ste:[50,120]};
 const hrClamp=o=>{const r=HRR[o.rhythm]||[0,250];o.hr=Math.max(r[0],Math.min(r[1],+o.hr||0));return o};
 /* TK: systolický vždy aspoň o 20 vyšší než diastolický */
 const bpFix=(o,k)=>{if(o.sys<=0&&o.dia<=0)return o;if(k==='dia'){if(o.dia>o.sys-20)o.sys=Math.min(260,o.dia+20);if(o.dia>o.sys-20)o.dia=o.sys-20}else if(o.dia>o.sys-20)o.dia=Math.max(0,o.sys-20);return o};
 const LIMR={hr:['Srdeční frekvence','#0ca678',20,250,5],spo2:['SpO₂','#1c7ed6',50,100,1],sys:['TK systolický','#e03131',40,260,5],etco2:['EtCO₂','#f76707',5,80,1]};
 const LIMDEF={hr:[50,120],spo2:[90,100],sys:[90,180],etco2:[30,50]};
 const FIELDS=[['hr','Srdeční frekvence (/min)',0,250],['spo2','SpO₂ (%)',50,100],['sys','TK systolický (mmHg)',0,260],['dia','TK diastolický (mmHg)',0,160],['etco2','EtCO₂ (mmHg)',0,80],['rr','Dechová frekvence (/min)',0,60]];
-const DEF={rhythm:'sinus',hr:75,spo2:98,sys:120,dia:80,etco2:38,rr:14,ecgon:false,hron:false,spo2on:false,syson:true,co2on:false,kpr:false,lim:LIMDEF};
+const DEF={rhythm:'sinus',hr:75,spo2:98,sys:120,dia:80,etco2:38,rr:14,ecgon:false,hron:false,spo2on:false,syson:false,co2on:false,kpr:false,lim:LIMDEF};
 let C={...DEF}, S={...DEF}, code='', mode='', lastRx=0, dev='';
 
 /* při každém spuštění nový náhodný 6místný kód */
 try{localStorage.removeItem('simcode')}catch(e){}
 {let n;try{const a=new Uint32Array(1);crypto.getRandomValues(a);n=a[0]%900000}catch(e){n=Math.floor(Math.random()*900000)}code=String(100000+n)}
+try{const b=sessionStorage.getItem('simback');sessionStorage.removeItem('simback');if(/^\d{6}$/.test(b||''))code=b}catch(e){}
 $('code').value=code;
 
 try{dev=localStorage.getItem('simdev')||''}catch(e){}
@@ -83,7 +84,7 @@ function paintCtl(setSliders=true){
   /* hodnoty, které monitor nezobrazuje, nejdou měnit */
   const arr=NOPULSE.includes(S.rhythm),hz=HRR[S.rhythm]||[0,250],ih=$('s_hr');ih.min=hz[0];ih.max=Math.max(hz[1],hz[0]+1);ih.value=S.hr;ih.style.setProperty('--p',hz[1]>hz[0]?(S.hr-hz[0])/(hz[1]-hz[0])*100+'%':'0%');
   /* u rytmů bez pulzu nejde nastavovat SpO2 ani tlak; u VF a asystolie ani tep */
-  const en={hr:(S.ecgon!==false||S.spo2on!==false)&&hz[1]>0,spo2:S.spo2on!==false&&!arr,sys:!arr,dia:!arr,etco2:S.co2on!==false,rr:S.co2on!==false};
+  const en={hr:(S.ecgon!==false||S.spo2on!==false)&&hz[1]>0,spo2:S.spo2on!==false&&!arr,sys:!arr&&S.syson!==false,dia:!arr&&S.syson!==false,etco2:S.co2on!==false,rr:S.co2on!==false};
   for(const k in en){const i=$('s_'+k);i.disabled=!en[k];i.closest('.adj').querySelectorAll('button').forEach(b=>b.disabled=!en[k]);i.closest('.row').classList.toggle('off',!en[k])}
   const sv=S.rhythm==='svt'&&S.ecgon!==false;$('svtc').classList.toggle('hide',!sv);
   const kp=S.kpr===true;$('kprc').classList.toggle('on',kp);$('kprc').classList.toggle('dis',!arr);$('kprb').disabled=!arr;$('kprb').textContent=kp?'VYPNOUT':'ZAPNOUT';$('kprs').textContent=!arr?'jen při zástavě oběhu (VF, KT bez pulzu, asystolie, PEA, torsades)':kp?'probíhá – rušení na EKG a pletysmografu':'rušení na EKG a pletysmografu';
@@ -91,13 +92,14 @@ function paintCtl(setSliders=true){
   document.querySelectorAll('#ctl .mini').forEach(b=>{b.setAttribute('role','switch');b.setAttribute('aria-checked',b.classList.contains('on'))});
 }
 let tmr=0;
-const TG={spo2:'spo2on'};
+/* přepínače u posuvníků; přepínač u systolického tlaku zapíná a vypíná i diastolický */
+const TG={spo2:'spo2on',sys:'syson'};
 const sig=o=>[o.rhythm,o.hr,o.spo2,o.sys,o.dia,o.etco2,o.rr,o.co2on!==false,o.hron!==false,o.spo2on!==false,o.syson!==false,o.ecgon!==false,o.kpr===true,JSON.stringify(o.lim)].join('|');
 let autoSend=false;try{autoSend=localStorage.getItem('simauto')==='1'}catch(e){}
 function saveState(){try{localStorage.setItem('simstate',JSON.stringify({S,C}))}catch(e){}}
 function loadState(){try{const o=JSON.parse(localStorage.getItem('simstate')||'null');if(!o||!o.S||!o.C||!RHY[o.S.rhythm]||!RHY[o.C.rhythm])return;
   /* po novém spuštění jsou senzory i KPR vypnuté; rytmus, hodnoty a hranice alarmů zůstanou */
-  const fix=x=>{const n={...DEF,...x,term:null,syson:true,ecgon:false,hron:false,spo2on:false,co2on:false,kpr:false};n.lim={...LIMDEF,...(x.lim||{})};n.spo2=Math.max(50,Math.min(100,+n.spo2||98));hrClamp(n);bpFix(n,'sys');return n};S=fix(o.S);C=fix(o.C)}catch(e){}}
+  const fix=x=>{const n={...DEF,...x,term:null,syson:false,ecgon:false,hron:false,spo2on:false,co2on:false,kpr:false};n.lim={...LIMDEF,...(x.lim||{})};n.spo2=Math.max(50,Math.min(100,+n.spo2||98));hrClamp(n);bpFix(n,'sys');return n};S=fix(o.S);C=fix(o.C)}catch(e){}}
 /* text tlačítka na jeden řádek: když se delší verze nevejde (malý displej, široké písmo), použije se kratší */
 function fitText(el,variants){for(const t of variants){el.textContent=t;if(el.scrollWidth<=el.clientWidth)return}}
 addEventListener('resize',()=>{if(mode==='ctl')dirtyPaint()});
@@ -220,7 +222,7 @@ function miniFrame(now){if(mode!=='ctl')return;requestAnimationFrame(miniFrame);
   finally{S=keep}}
 window.addEventListener('pagehide',()=>{try{ctlPeer&&ctlPeer.destroy()}catch(e){}try{fbCtl&&fbCtl.room.remove()}catch(e){}});
 $('cback').onclick=()=>{const d=!autoSend&&sig(S)!==sig(C);
-  if(confirm('Opravdu odejít z ovladače?\n\nMonitor přestane dostávat hodnoty. Nastavení zůstane uložené a příště se obnoví.'+(d?'\n\nPozor: máš neodeslané změny.':''))){try{ctlPeer&&ctlPeer.destroy()}catch(e){}const go=()=>location.reload();if(fbCtl)fbCtl.room.remove().then(go,go);else go()}};
+  if(confirm('Opravdu odejít z ovladače?\n\nMonitor přestane dostávat hodnoty. Nastavení zůstane uložené a příště se obnoví.'+(d?'\n\nPozor: máš neodeslané změny.':''))){try{ctlPeer&&ctlPeer.destroy()}catch(e){}const go=()=>{try{sessionStorage.setItem('simback',code)}catch(e){}location.reload()};if(fbCtl)fbCtl.room.remove().then(go,go);else go()}};
 {const sh=$('almsheet'),open=o=>{sh.classList.toggle('hide',!o);$('calm').classList.toggle('on',o);if(o)$('almx').focus()};
  $('calm').onclick=()=>open(sh.classList.contains('hide'));$('almx').onclick=$('almbg').onclick=()=>open(false);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sh.classList.contains('hide'))open(false)})}
@@ -231,6 +233,10 @@ $('cback').onclick=()=>{const d=!autoSend&&sig(S)!==sig(C);
  document.addEventListener('fullscreenchange',paint);document.addEventListener('webkitfullscreenchange',paint);}
 
 /* ---------- Monitor ---------- */
+let monLeave=null;
+$('mback').onclick=()=>{if(!confirm('Opravdu odejít z monitoru?\n\nMonitor se odpojí od ovladače a vrátí se na úvodní obrazovku.'))return;
+  const go=()=>{try{sessionStorage.setItem('simback',code)}catch(e){}location.reload()};let p=null;try{p=monLeave&&monLeave()}catch(e){}
+  if(p&&p.then){p.then(go,go);setTimeout(go,1500)}else go()};
 const cv=[0,1,2].map(i=>$('c'+i)),cx=cv.map(c=>c.getContext('2d'));
 const T=[{x:0,y:null},{x:0,y:null},{x:0,y:null}];
 const COL=['#2ee66b','#3aa0ff','#ff9a2e'];
@@ -262,7 +268,7 @@ function sched(){
   while(st>=nextBeat){
     lastBeat=nextBeat;btype='n';beatFlag=1;pulseBeep();
     let rr=60/S.hr;if(escN>0){rr=Math.max(rr,1.2);escN--}
-    if(r==='af')rr*=0.6+0.8*Math.random(); else if(r==='sinus'||r==='tachy'||r==='brady'||r==='ste'||r==='pea')rr*=1+0.015*Math.sin(st*0.8);
+    if(r==='af')rr*=0.6+0.8*Math.random(); else if(r==='sinus'||r==='ste'||r==='pea')rr*=1+0.015*Math.sin(st*0.8);
     rrBeat=rr;nextBeat=lastBeat+rr;
   }
 }
@@ -303,7 +309,7 @@ function ecgBase(){
   if(lastBeat>-5){
     const k=btype==='p'?1:Math.min(1,rrBeat/0.8),u=(st-lastBeat)/k;
     v=btype==='p'?pacedBeat(u):-0.10*g(u,0.215,0.009)+1.0*g(u,0.245,0.011)-0.22*g(u,0.275,0.011)+0.25*g(u,0.48,0.045);
-    if(btype!=='p'&&(r==='sinus'||r==='tachy'||r==='brady'||r==='ste'||r==='pea'))v+=0.12*g(u,0.10,0.025);
+    if(btype!=='p'&&(r==='sinus'||r==='ste'||r==='pea'))v+=0.12*g(u,0.10,0.025);
   }
   if(r==='flutter')v+=((st*5)%1-0.5)*0.35;
   if(r==='af')v+=0.04*(Math.sin(6.28*7*st)+Math.sin(6.28*11.3*st+2))+0.015*(Math.random()-.5);
@@ -508,7 +514,7 @@ function paintNums(){
   if(nibp.on){const el=(Date.now()-nibp.t0)/1000,p=el<8?nibp.tgt*el/8:nibp.tgt*(1-Math.min(12,Math.floor((el-8)/1.4)*1.4)/12);$('vBp').textContent=Math.max(0,Math.round(p));$('vMap').textContent='manžeta';$('vBpT').textContent=Math.max(0,Math.ceil(20-el))+' s'}
   else if(!bv||bv.sys<=0){$('vBp').textContent='---/---';$('vMap').textContent='(---)';$('vBpT').textContent=bv?bpTime:''}
   else{$('vBp').textContent=(yOn?bv.sys:'---')+'/'+(dOn?bv.dia:'---');$('vMap').textContent=(yOn&&dOn)?'('+Math.round((bv.sys+2*bv.dia)/3)+')':'(---)';$('vBpT').textContent=bpTime}
-  $('nibpb').textContent=nibp.on?'Zrušit':'Změřit TK';
+  $('nibpb').textContent=nibp.on?'Zrušit':'Změřit TK';$('nibpb').disabled=!yOn;
   const co=S.co2on!==false;
   const q=co2Now();$('vCo').textContent=(!co||q.rr<=0||q.et<=0)?'---':vv('etco2',q.et,1,99);
   $('vRr').textContent=(!co||q.rr<=0)?'---':vv('rr',q.rr,1,99);
@@ -544,7 +550,6 @@ function handleState(d){
   for(const [k,,mi,ma] of FIELDS){const v=Number(d[k]);if(isFinite(v))n[k]=Math.max(mi,Math.min(ma,v))}
   n.rhythm=d.rhythm;
   ['ecgon','hron','spo2on','syson','co2on'].forEach(k=>{n[k]=d[k]!==false});
-  n.syson=true; /* tlak nejde vypnout – do prvního změření je ---/--- */
   n.kpr=d.kpr===true&&NOPULSE.includes(n.rhythm);hrClamp(n);bpFix(n,'sys');
   if(d.lim&&typeof d.lim==='object'){const L={...LIM};for(const k in LIMR){const v=d.lim[k],mi=LIMR[k][2],ma=LIMR[k][3];if(Array.isArray(v)&&v.length===2){const lo=Math.max(mi,Math.min(ma,Number(v[0]))),hi=Math.max(mi,Math.min(ma,Number(v[1])));if(isFinite(lo)&&isFinite(hi)&&lo<hi)L[k]=[lo,hi]}}LIM=L;n.lim=L}
   [['ecgon',0],['spo2on',1],['co2on',2]].forEach(([k,i])=>{if(n[k]!==(S[k]!==false)){T[i].x=0;T[i].y=null;cx[i].clearRect(0,0,1e5,1e5)}});
@@ -553,6 +558,8 @@ function handleState(d){
   /* ukončení SVT z ovladače: jen jednou (podle id) a jen při přechodu ze SVT */
   const tm=d.term&&typeof d.term==='object'&&TERMP[d.term.kind]?d.term:null;
   if(tm&&tm.id!==termId){const was=termId!==null||S.rhythm==='svt';termId=tm.id;if(S.rhythm==='svt'&&n.rhythm!=='svt'&&n.ecgon){termEnd=st+TERMP[tm.kind];escN=2;monEvent('Ukončení SVT – '+(tm.kind==='adeno'?'adenosin':'vagový manévr'),'info')}}
+  /* vypnutý tlak: zruší probíhající měření i poslední naměřenou hodnotu */
+  if(n.syson===false&&(nibp.on||nibp.val)){if(nibp.on){stopSound(nibpSnd);nibpSnd=null}nibp={on:false,t0:0,tgt:0,val:null};bpTime=''}
   S=n;lastRx=Date.now();
   $('wait').classList.add('hide');$('stale').classList.add('hide');
   if(pc.on&&pBlocked())setMode('d');
@@ -584,7 +591,7 @@ function startMon(){
   sndOn=VOL>0;volPaint();
   $('snd').onclick=()=>{VOL=(VOL+1)%4;sndOn=VOL>0;try{localStorage.setItem('simvol',VOL)}catch(e){}volPaint();if(MG)MG.gain.value=VOLG[VOL];if(sndOn){audioInit();OUT();tone(880,.08,.18)}};
   $('alsil').onclick=()=>{alSilence=alSilence>Date.now()?0:Date.now()+120000;monEvent(alSilence?'Alarmy ztlumeny na 2 min':'Ztlumení alarmů zrušeno','info')};
-  $('nibpb').onclick=()=>{if(nibp.on){nibp.on=false;stopSound(nibpSnd);nibpSnd=null;monEvent('Měření TK zrušeno','info')}else{monEvent('Měření TK…','info');nibp={on:true,t0:Date.now(),tgt:Math.max(120,S.sys+30),val:nibp.val,k:-1};nibpSnd=holdSound('sawtooth',70,130,8,.05)}paintNums()};
+  $('nibpb').onclick=()=>{if(S.syson===false)return;if(nibp.on){nibp.on=false;stopSound(nibpSnd);nibpSnd=null;monEvent('Měření TK zrušeno','info')}else{monEvent('Měření TK…','info');nibp={on:true,t0:Date.now(),tgt:Math.max(120,S.sys+30),val:nibp.val,k:-1};nibpSnd=holdSound('sawtooth',70,130,8,.05)}paintNums()};
   $('dfm').onclick=()=>{df.j=EN[Math.max(0,EN.indexOf(df.j)-1)];dfPaint()};
   $('dfp2').onclick=()=>{df.j=EN[Math.min(EN.length-1,EN.indexOf(df.j)+1)];dfPaint()};
   $('dfs').onclick=()=>{df.sync=!df.sync;dfPaint()};
@@ -603,7 +610,7 @@ function startMon(){
   fbInit().then(f=>{
     const room=f.db.ref('rooms/'+code),me=room.child('mon/'+f.uid);let evn=0;
     room.child('state').on('value',sn=>{const v=sn.val();if(v)handleState(v)});
-    me.onDisconnect().remove();
+    me.onDisconnect().remove();monLeave=()=>me.remove();
     monConn=()=>({open:true,send(d){if(d.mon)me.update({snap:d.mon,t:fbTS()}).catch(()=>{});if(d.ev)me.update({ev:{...d.ev,n:++evn},t:fbTS()}).catch(()=>{})}});
     $('relink').onclick=()=>{const b=$('stale');b.classList.add('busy');$('relink').textContent='Připojuji…';setTimeout(()=>{b.classList.remove('busy');$('relink').textContent='Připojit znovu'},4000);try{f.db.goOffline();f.db.goOnline()}catch(e){}};
   }).catch(()=>{if(typeof Peer!=='undefined')monPeer()});

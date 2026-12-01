@@ -26,13 +26,13 @@ Ovladač i monitor by měly mít stejnou verzi aplikace (číslo verze je dole n
 
 <img src="screenshots/ovladac.png" alt="Ovladač" width="260" align="right">
 
-- **Rytmus EKG:** sinusový rytmus, sinusová tachykardie a bradykardie, fibrilace a flutter síní, SVT
+- **Rytmus EKG:** sinusový rytmus (tep 20–200), fibrilace a flutter síní, SVT
   (s ukončením vagovým manévrem nebo adenosinem),
   komorová tachykardie (s pulzem i bez pulzu), fibrilace komor, asystolie, AV blokáda III. stupně,
   PEA, torsades de pointes, elevace ST.
 - **Hodnoty:** srdeční frekvence, SpO₂, krevní tlak, EtCO₂, dechová frekvence – posuvníky a tlačítka −/+.
   Rozsah tepu se řídí zvoleným rytmem.
-- **Přepínače senzorů:** EKG, SpO₂, EtCO₂. Po spuštění jsou všechny vypnuté.
+- **Přepínače senzorů:** EKG, SpO₂, krevní tlak (přepínač u systolického vypíná i diastolický), EtCO₂. Po spuštění jsou všechny vypnuté.
 - **KPR:** u rytmů bez pulzu přidá na EKG artefakt kompresí, kapnogram ukazuje ventilaci ambu vakem.
 - **Hranice alarmů** (ikona zvonku) pro tep, SpO₂, systolický tlak a EtCO₂.
 - **UPDATE / Odesílat ihned:** změny se na monitor posílají tlačítkem, nebo okamžitě.
@@ -42,10 +42,11 @@ Ovladač i monitor by měly mít stejnou verzi aplikace (číslo verze je dole n
 ## Monitor (studenti)
 
 - Křivky EKG (svod II), pletysmografie a kapnografie, číselné hodnoty a alarmy se zvuky podle priority.
-- **NIBP** se měří tlačítkem „Změřit TK“ (asi 20 s), do prvního měření je `---/---`.
+- **NIBP** se měří tlačítkem „Změřit TK“ (asi 20 s), do prvního měření je `---/---`. Když lektor tlak vypne, měřit nejde.
 - **Defibrilace:** volba energie, nabíjení, výboj, **synchronizovaná kardioverze** (SYNC – výboj na
   příštím QRS, po výboji se SYNC vypne).
 - **Kardiostimulace:** frekvence a proud, zachycení od 70 mA, pauza 5 s.
+- Šipka ← vlevo nahoře vrátí monitor na úvodní obrazovku (kód zůstane stejný).
 - Na telefonu se monitor vždy zobrazí na šířku. Hlasitost má 4 úrovně, alarmy lze na 2 minuty ztlumit.
 
 ## Instalace na plochu
