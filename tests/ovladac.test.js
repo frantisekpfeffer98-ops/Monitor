@@ -86,9 +86,9 @@ test('v menu alarmů nejde nastavit min nad max',async()=>{
 
 test('tlak se vypíná a zapíná najednou (systolický i diastolický)',{skip:!V88&&'až od v88'},async()=>{
   const p=await ovladac();
-  const z=()=>p.evaluate(()=>[$('s_sys').disabled,$('s_dia').disabled,$('tg_sys').textContent,$('tg_dia').textContent]);
-  assert.deepEqual(await z(),[true,true,'VYP','VYP']);
-  await p.click('#tg_dia');assert.equal((await S(p)).syson,true);assert.deepEqual(await z(),[false,false,'ZAP','ZAP']);
-  await p.click('#tg_sys');assert.equal((await S(p)).syson,false);assert.deepEqual(await z(),[true,true,'VYP','VYP']);
+  const z=()=>p.evaluate(()=>[$('s_sys').disabled,$('s_dia').disabled,$('tg_sys').textContent,!!$('tg_dia')]);
+  assert.deepEqual(await z(),[true,true,'VYP',false],'přepínač je jen u systolického tlaku');
+  await p.click('#tg_sys');assert.equal((await S(p)).syson,true);assert.deepEqual(await z(),[false,false,'ZAP',false]);
+  await p.click('#tg_sys');assert.equal((await S(p)).syson,false);assert.deepEqual(await z(),[true,true,'VYP',false]);
   assert.deepEqual(p.chyby,[]);
 });

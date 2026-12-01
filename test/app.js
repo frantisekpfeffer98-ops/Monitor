@@ -92,8 +92,8 @@ function paintCtl(setSliders=true){
   document.querySelectorAll('#ctl .mini').forEach(b=>{b.setAttribute('role','switch');b.setAttribute('aria-checked',b.classList.contains('on'))});
 }
 let tmr=0;
-/* přepínače u posuvníků; systolický a diastolický tlak se zapínají společně */
-const TG={spo2:'spo2on',sys:'syson',dia:'syson'};
+/* přepínače u posuvníků; přepínač u systolického tlaku zapíná a vypíná i diastolický */
+const TG={spo2:'spo2on',sys:'syson'};
 const sig=o=>[o.rhythm,o.hr,o.spo2,o.sys,o.dia,o.etco2,o.rr,o.co2on!==false,o.hron!==false,o.spo2on!==false,o.syson!==false,o.ecgon!==false,o.kpr===true,JSON.stringify(o.lim)].join('|');
 let autoSend=false;try{autoSend=localStorage.getItem('simauto')==='1'}catch(e){}
 function saveState(){try{localStorage.setItem('simstate',JSON.stringify({S,C}))}catch(e){}}
